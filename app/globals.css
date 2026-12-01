@@ -1,0 +1,92 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 33% 97%;
+    --foreground: 28 25% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 28 25% 12%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 28 25% 12%;
+
+    --primary: 174 72% 28%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 38 45% 92%;
+    --secondary-foreground: 28 25% 20%;
+
+    --muted: 40 25% 92%;
+    --muted-foreground: 28 12% 42%;
+
+    --accent: 38 60% 90%;
+    --accent-foreground: 28 25% 18%;
+
+    --destructive: 0 72% 42%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 35 20% 87%;
+    --input: 35 20% 82%;
+    --ring: 174 72% 28%;
+
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 28 22% 10%;
+    --foreground: 40 30% 95%;
+    --card: 28 20% 14%;
+    --card-foreground: 40 30% 95%;
+    --popover: 28 20% 14%;
+    --popover-foreground: 40 30% 95%;
+    --primary: 174 65% 45%;
+    --primary-foreground: 28 25% 10%;
+    --secondary: 28 15% 20%;
+    --secondary-foreground: 40 25% 90%;
+    --muted: 28 15% 18%;
+    --muted-foreground: 40 15% 65%;
+    --accent: 28 18% 22%;
+    --accent-foreground: 40 25% 90%;
+    --destructive: 0 62% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 28 15% 24%;
+    --input: 28 15% 24%;
+    --ring: 174 65% 45%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: 'liga' 1, 'kern' 1;
+  }
+}
+
+/* Bengali text renders best with generous line height */
+.font-bengali {
+  line-height: 1.6;
+}
+
+h1, h2, h3 {
+  line-height: 1.25;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(35 20% 75%);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(35 20% 62%);
+}
