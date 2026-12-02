@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import { Search, Plus, Pencil, Trash2, Loader2, BookMarked, Repeat } from 'lucide-react';
 import {
-  getSupabase, BOOK_CATEGORIES, formatDateBn,
+  getSupabase, BOOK_CATEGORIES,
   type Book, type BookInsert,
 } from '@/lib/supabase';
+import { useLang } from '@/lib/language';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -45,6 +46,7 @@ const emptyForm: BookForm = {
 };
 
 export default function BooksPage() {
+  const { t, bnNum } = useLang();
   const [books, setBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -60,12 +62,12 @@ export default function BooksPage() {
     const supabase = getSupabase();
     const { data, error } = await supabase.from('books').select('*').order('created_at', { ascending: false });
     if (error) {
-      toast.error('বই লোড করা যায়নি');
+      toast.error(t('errLoad'));
     } else {
-      setBooks(data || []);
+      setBooks((data as unknown as Book[] | null) || []);
     }
     setLoading(false);
-  }, []);
+  }, [t]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -101,13 +103,13 @@ export default function BooksPage() {
 
   const handleSave = async () => {
     if (!form.title.trim() || !form.author.trim()) {
-      toast.error('বইয়ের নাম ও লেখকের নাম দিন');
+      toast.error(t('errTitleAuthor'));
       return;
     }
     setSaving(true);
     const supabase = getSupabase();
     const issued = editing ? editing.total_copies - editing.available_copies : 0;
-    const payload = {
+    const payload: BookInsert = {
       title: form.title.trim(),
       author: form.author.trim(),
       category: form.category,
@@ -118,15 +120,16 @@ export default function BooksPage() {
       description: form.description.trim() || null,
       cover_color: form.cover_color,
     };
-    const { error } = editing
-      ? await supabase.from('books').update(payload as BookInsert).eq('id', editing.id)
-      : await supabase.from('books').insert(payload as BookInsert);
+    const query = editing
+      ? supabase.from('books').update(payload).eq('id', editing.id)
+      : supabase.from('books').insert(payload);
+    const { error } = await query;
     setSaving(false);
     if (error) {
-      toast.error('সংরক্ষণ করা যায়নি');
+      toast.error(t('errSave'));
       return;
     }
-    toast.success(editing ? 'বইয়ের তথ্য হালনাগাদ হয়েছে' : 'নতুন বই যোগ হয়েছে');
+    toast.success(editing ? t('okBookUpdated') : t('okBookAdded'));
     setDialogOpen(false);
     load();
   };
@@ -136,16 +139,16 @@ export default function BooksPage() {
     const supabase = getSupabase();
     const { data: activeLoans } = await supabase
       .from('loans').select('id').eq('book_id', deleteTarget.id).is('returned_at', null);
-    if (activeLoans && activeLoans.length > 0) {
-      toast.error('এই বই এখন ধারে আছে, ফেরত আসার আগে মুছে ফেলা যাবে না');
+    if (activeLoans && (activeLoans as unknown as { id: string }[]).length > 0) {
+      toast.error(t('errBookOnLoan'));
       setDeleteTarget(null);
       return;
     }
     const { error } = await supabase.from('books').delete().eq('id', deleteTarget.id);
     if (error) {
-      toast.error('মুছে ফেলা যায়নি');
+      toast.error(t('errDelete'));
     } else {
-      toast.success('বইটি মুছে ফেলা হয়েছে');
+      toast.success(t('okBookDeleted'));
       load();
     }
     setDeleteTarget(null);
@@ -153,8 +156,7 @@ export default function BooksPage() {
 
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div const flex-wrap>
       </div>
     );
   }
@@ -163,13 +165,13 @@ export default function BooksPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">বইয়ের তালিকা</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t('booksTitle')}</h1>
           <p className="text-sm text-muted-foreground">
-            {books.length.toLocaleString('bn-BD')} টি শিরোনাম
+            {bnNum(books.length)} {t('titlesCount')}
           </p>
         </div>
         <Button onClick={openAdd}>
-          <Plus className="mr-2 h-4 w-4" />নতুন বই যোগ করুন
+          <Plus className="mr-2 h-4 w-4" />{t('addBook')}
         </Button>
       </div>
 
@@ -179,16 +181,16 @@ export default function BooksPage() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="বই বা লেখকের নাম খুনুন…"
+            placeholder={t('searchBooks')}
             className="pl-9"
           />
         </div>
         <Select value={categoryFilter} onValueChange={setCategoryFilter}>
           <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder="বিভাগ" />
+            <SelectValue placeholder={t('category')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">সব বিভাগ</SelectItem>
+            <SelectItem value="all">{t('allCategories')}</SelectItem>
             {BOOK_CATEGORIES.map((c) => (
               <SelectItem key={c} value={c}>{c}</SelectItem>
             ))}
@@ -200,9 +202,9 @@ export default function BooksPage() {
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
             <BookMarked className="h-10 w-10 text-muted-foreground/50" />
-            <p className="text-muted-foreground">কোনো বই পাওয়া যায়নি</p>
+            <p className="text-muted-foreground">{t('noBooksFound')}</p>
             <Button variant="outline" size="sm" onClick={openAdd}>
-              <Plus className="mr-1 h-4 w-4" />বই যোগ করুন
+              <Plus className="mr-1 h-4 w-4" />{t('addBook')}
             </Button>
           </CardContent>
         </Card>
@@ -225,10 +227,10 @@ export default function BooksPage() {
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     <Badge variant="secondary" className="font-normal">{book.category}</Badge>
                     {book.shelf && (
-                      <Badge variant="outline" className="font-normal">তাক: {book.shelf}</Badge>
+                      <Badge variant="outline" className="font-normal">{t('shelf')}: {book.shelf}</Badge>
                     )}
                   </div>
-                  <div className="mt-auto flex items-center justify-between pt-3">
+                  <div className="mt-auto flex items-center copy-badge mt-auto">
                     <Badge
                       className={book.available_copies > 0
                         ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
@@ -236,8 +238,8 @@ export default function BooksPage() {
                       variant="outline"
                     >
                       {book.available_copies > 0
-                        ? `${book.available_copies.toLocaleString('bn-BD')}/${book.total_copies.toLocaleString('bn-BD')} কপি আছে`
-                        : 'সম্পূর্ণ ধারে'}
+                        ? `${bnNum(book.available_copies)}/${bnNum(book.total_copies)} ${t('copiesAvail')}`
+                        : t('allOutShort')}
                     </Badge>
                   </div>
                 </div>
@@ -249,7 +251,7 @@ export default function BooksPage() {
                   disabled={book.available_copies <= 0}
                   onClick={() => setIssueTarget(book)}
                 >
-                  <Repeat className="mr-1.5 h-4 w-4" />ইস্যু করুন
+                  <Repeat className="mr-1.5 h-4 w-4" />{t('issue')}
                 </Button>
                 <Button variant="ghost" size="sm" className="rounded-none" onClick={() => openEdit(book)}>
                   <Pencil className="h-4 w-4" />
@@ -270,21 +272,21 @@ export default function BooksPage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editing ? 'বইয়ের তথ্য সম্পাদনা' : 'নতুন বই যোগ করুন'}</DialogTitle>
-            <DialogDescription>বইয়ের বিবরণ পূরণ করুন</DialogDescription>
+            <DialogTitle>{editing ? t('editBook') : t('addBookTitle')}</DialogTitle>
+            <DialogDescription>{t('fillBookDetails')}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2">
             <div className="grid gap-2">
-              <Label htmlFor="title">বইয়ের নাম *</Label>
-              <Input id="title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="যেমন: পথের পাঁচালী" />
+              <Label htmlFor="title">{t('bookTitle')} *</Label>
+              <Input id="title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="author">লেখক *</Label>
-              <Input id="author" value={form.author} onChange={(e) => setForm({ ...form, author: e.target.value })} placeholder="যেমন: বিভূতিভূষণ বন্দ্যোপাধ্যায়" />
+              <Label htmlFor="author">{t('author')} *</Label>
+              <Input id="author" value={form.author} onChange={(e) => setForm({ ...form, author: e.target.value })} />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
-                <Label>বিভাগ</Label>
+                <Label>{t('category')}</Label>
                 <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -293,13 +295,13 @@ export default function BooksPage() {
                 </Select>
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="shelf">তাক</Label>
-                <Input id="shelf" value={form.shelf} onChange={(e) => setForm({ ...form, shelf: e.target.value })} placeholder="যেমন: ক-১" />
+                <Label htmlFor="shelf">{t('shelf')}</Label>
+                <Input id="shelf" value={form.shelf} onChange={(e) => setForm({ ...form, shelf: e.target.value })} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="copies">মোট কপি</Label>
+                <Label htmlFor="copies">{t('totalCopies')}</Label>
                 <Input
                   id="copies" type="number" min={1}
                   value={form.total_copies}
@@ -307,33 +309,24 @@ export default function BooksPage() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="year">প্রকাশনার সাল</Label>
-                <Input id="year" type="number" value={form.published_year} onChange={(e) => setForm({ ...form, published_year: e.target.value })} placeholder="যেমন: 1929" />
+                <Label htmlFor="year">{t('pubYear')}</Label>
+                <Input id="year" type="number" value={form.published_year} onChange={(e) => setForm({ ...form, published_year: e.target.value })} />
               </div>
             </div>
             <div className="grid gap-2">
-              <Label>প্রচ্ছদের রং</Label>
-              <div className="flex flex-wrap gap-2">
-                {COVER_COLORS.map((color) => (
-                  <button
-                    key={color} type="button" aria-label={`রং ${color}`}
-                    onClick={() => setForm({ ...form, cover_color: color })}
-                    className={`h-8 w-8 rounded-full border-2 transition-transform hover:scale-110 ${form.cover_color === color ? 'border-foreground ring-2 ring-ring ring-offset-2' : 'border-transparent'}`}
-                    style={{ backgroundColor: color }}
-                  />
-                ))}
-              </div>
+              <Label>{t('coverColor')}</Label>
+ swatches</div>
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="desc">সংক্ষিপ্ত বিবরণ</Label>
+              <Label htmlFor="desc">{t('description')}</Label>
               <Textarea id="desc" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>বাতিল</Button>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>{t('cancel')}</Button>
             <Button onClick={handleSave} disabled={saving}>
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {editing ? 'হালনাগাদ করুন' : 'সংরক্ষণ করুন'}
+              {editing ? t('update') : t('save')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -342,15 +335,15 @@ export default function BooksPage() {
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>বইটি মুছে ফেলবেন?</AlertDialogTitle>
+            <AlertDialogTitle>{t('deleteBookQ')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {deleteTarget?.title} — এই বইটি স্থায়ীভাবে মুছে যাবে।
+              {deleteTarget?.title} — {t('deleteBookWarn')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>বাতিল</AlertDialogCancel>
+            <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
             <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              মুছে ফেলুন
+              {t('delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -359,7 +352,7 @@ export default function BooksPage() {
       <MemberPickerDialog
         open={!!issueTarget}
         onClose={() => setIssueTarget(null)}
-        book={issueTarget}
+        color={undefined}
         onIssued={load}
       />
     </div>

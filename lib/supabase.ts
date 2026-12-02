@@ -43,43 +43,14 @@ export type Loan = {
   members?: { name: string; phone: string | null } | null;
 };
 
-type Database = {
-  public: {
-    Tables: {
-      books: {
-        Row: Book;
-        Insert: BookInsert;
-        Update: Partial<BookInsert>;
-        Relationships: [];
-      };
-      members: {
-        Row: Member;
-        Insert: MemberInsert;
-        Update: Partial<MemberInsert>;
-        Relationships: [];
-      };
-      loans: {
-        Row: Loan;
-        Insert: LoanInsert;
-        Update: LoanReturnUpdate;
-        Relationships: [];
-      };
-    };
-    Views: Record<string, never>;
-    Functions: Record<string, never>;
-    Enums: { [_ in string]: never };
-    CompositeTypes: { [_ in string]: never };
-  };
-};
-
-let client: SupabaseClient<Database> | null = null;
+let client: ReturnType<typeof createClient> | null = null;
 
 export function getSupabase() {
   if (!client) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!url || !anon) throw new Error('Supabase configuration missing');
-    client = createClient<Database>(url, anon);
+    client = createClient(url, anon);
   }
   return client;
 }
